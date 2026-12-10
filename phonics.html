@@ -91,6 +91,8 @@ h1 span { font-family: var(--font-zh); font-weight: 400; font-size: .7em; color:
 .letter-side { display: grid; align-content: start; gap: 12px; }
 .letter { font: 700 clamp(84px, 16vw, 132px)/1 var(--font-letter); color: var(--tone); letter-spacing: .02em; }
 .ipa { font: 400 26px var(--font-letter); color: var(--muted); }
+.ipa-row { display: flex; align-items: center; gap: 12px; }
+.ipa-row .pill { color: var(--tone); border-color: var(--tone); }
 .kind { font-size: 13px; font-weight: 700; color: var(--tone); letter-spacing: .04em; }
 .tip { background: var(--tip); border-radius: 14px; padding: 12px 14px; font-size: 15px; line-height: 1.6; }
 .tip b { display: block; font-size: 12px; color: var(--muted); letter-spacing: .06em; margin-bottom: 2px; }
@@ -203,6 +205,7 @@ h1 span { font-family: var(--font-zh); font-weight: 400; font-size: .7em; color:
 
 @media (prefers-reduced-motion: reduce) { .inner, .bar i, .blend, .ltr { transition: none; } }
 </style>
+<script src="theme.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -287,9 +290,9 @@ const GROUPS = [
 const SOUNDS = [
   { k: "a", g: "v", ipa: "/æ/", tip: "嘴巴张大，嘴角往两边拉，像“哎”但嘴张得更开，短短的。", words: [["[a]pple","🍎"],["[a]nt","🐜"],["[a]lligator","🐊"]] },
   { k: "e", g: "v", ipa: "/ɛ/", tip: "嘴巴半张，像“诶”，短促，不要拖长。", words: [["[e]gg","🥚"],["[e]lephant","🐘"],["[e]lf","🧝"]] },
-  { k: "i", g: "v", ipa: "/ɪ/", tip: "嘴巴微微张开，放松，像很短很松的“一”。", words: [["[i]nsect","🐛"],["[i]guana","🦎"],["[i]ll","🤒"]] },
+  { k: "i", g: "v", ipa: "/ɪ/", tip: "嘴巴微微张开，放松，像很短很松的“一”。", words: [["[i]nsect","🐛"],["[i]guana","🦎"],["[i]njection","💉"]] },
   { k: "o", g: "v", ipa: "/ɒ/", tip: "嘴巴张圆张大，像短促的“啊”（美式）或“奥”（英式）。", words: [["[o]ctopus","🐙"],["[o]tter","🦦"],["[o]x","🐂"]] },
-  { k: "u", g: "v", ipa: "/ʌ/", tip: "嘴巴放松，微微张开，像短促的“阿”，从喉咙轻轻发出。", words: [["[u]mbrella","☂️"],["[u]p","⬆️"],["[u]pside down","🙃"]] },
+  { k: "u", g: "v", ipa: "/ʌ/", tip: "嘴巴放松，微微张开，像短促的“阿”，从喉咙轻轻发出。", words: [["[u]mbrella","☂️"],["[u]p","⬆️"],["[u]nhappy","☹️"]] },
 
   { k: "m", g: "c1", ipa: "/m/", tip: "闭上嘴，用鼻子哼“mmm”，像吃到好吃的。", words: [["[m]onkey","🐒"],["[m]oon","🌙"],["[m]ilk","🥛"]] },
   { k: "s", g: "c1", ipa: "/s/", tip: "牙齿轻轻合上，像小蛇“sss”，只有气，不要读成“思”。", words: [["[s]un","☀️"],["[s]nake","🐍"],["[s]ock","🧦"]] },
@@ -310,8 +313,8 @@ const SOUNDS = [
 
   { k: "j", g: "c3", ipa: "/dʒ/", tip: "嘴唇往前凸，像“居”的开头，喉咙震动。", words: [["[j]uice","🧃"],["[j]eans","👖"],["[j]acket","🧥"]] },
   { k: "v", g: "c3", ipa: "/v/", tip: "上牙轻咬下嘴唇，和 f 一样，但喉咙要震动（摸摸脖子）。", words: [["[v]iolin","🎻"],["[v]olcano","🌋"],["[v]an","🚐"]] },
-  { k: "y", g: "c3", ipa: "/j/", tip: "像“耶”的开头，舌头中间抬高，很快滑开。", words: [["[y]o-yo","🪀"],["[y]arn","🧶"],["[y]ellow","💛"]] },
-  { k: "z", g: "c3", ipa: "/z/", tip: "和 s 一样，但喉咙要震动，像蜜蜂“zzz”。", words: [["[z]ebra","🦓"],["[z]ero","0️⃣"],["[z]ipper","🤐"]] },
+  { k: "y", g: "c3", ipa: "/j/", tip: "像“耶”的开头，舌头中间抬高，很快滑开。", words: [["[y]o-yo","🪀"],["[y]arn","🧶"],["[y]awn","🥱"]] },
+  { k: "z", g: "c3", ipa: "/z/", tip: "和 s 一样，但喉咙要震动，像蜜蜂“zzz”。", words: [["[z]ebra","🦓"],["[z]ero","0️⃣"],["[z]igzag","⚡"]] },
 
   { k: "qu", g: "sp", ipa: "/kw/", note: "q 几乎总是和 u 一起出现。", tip: "先发 k，马上接 w，连起来“kw”。", words: [["[qu]een","👸"],["[qu]estion","❓"],["[qu]iet","🤫"]] },
   { k: "x", g: "sp", ipa: "/ks/", note: "x 常常在单词最后。", end: true, tip: "先发 k 再发 s，连起来“ks”，像 box 的结尾。", words: [["bo[x]","📦"],["fo[x]","🦊"],["si[x]","6️⃣"]] }
@@ -341,13 +344,70 @@ const marked = w => w.replace(/\[(.+?)\]/g, "<mark>$1</mark>");
 const inRange = s => range === "all" || (range === "v" ? s.g === "v" : s.g !== "v");
 const sounds = () => groups().flatMap(g => g.list).filter(inRange);
 
+// Pick a natural English voice. Without one, macOS Chrome can fall back to a novelty
+// voice (Albert, Bahh…) or the system's Chinese voice.
+const NOVELTY = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Wobble|Fred|Good News|Jester|Junior|Organ|Superstar|Ralph|Trinoids|Whisper|Zarvox|Grandma|Grandpa|Rocko|Eddy|Flo|Reed|Sandy|Shelley)\b/;
+// Google US English (Chrome, online) reads words best; Samantha is the offline fallback.
+const PREFERRED = ["Google US English", "Samantha", "Ava", "Allison", "Susan", "Zoe", "Nicky", "Joelle"];
+let enVoice = null, localVoice = null;
+function pickVoice() {
+  try {
+    const voices = speechSynthesis.getVoices().filter(v => /^en[-_]/i.test(v.lang) && !NOVELTY.test(v.name));
+    const us = voices.filter(v => /^en[-_]US/i.test(v.lang));
+    const best = list => PREFERRED.map(n => list.find(v => v.name.startsWith(n))).find(Boolean)
+      || list.find(v => /^en[-_]US/i.test(v.lang)) || list[0] || null;
+    enVoice = best(voices);
+    localVoice = best(voices.filter(v => v.localService)) || enVoice;
+  } catch (e) {}
+}
+try { pickVoice(); speechSynthesis.addEventListener("voiceschanged", pickVoice); } catch (e) {}
 function speak(text) {
   try {
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "en-US"; u.rate = 0.75;
-    speechSynthesis.speak(u);
+    const say = voice => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "en-US"; u.rate = 0.75;
+      if (voice) u.voice = voice;
+      // An online voice fails when offline: say it again with a local one
+      if (voice && !voice.localService && localVoice !== voice)
+        u.onerror = e => { if (e.error !== "interrupted" && e.error !== "canceled") say(localVoice); };
+      speechSynthesis.speak(u);
+    };
+    say(enVoice);
   } catch (e) {}
+}
+// Recorded letter sounds (audio/sounds/<key>.mp3); c and k share one file.
+// Resolves false when the file is missing or can't play, so callers can fall back.
+const soundCache = {};
+let playing = null;   // { audio, end } of the sound currently playing
+function playSound(s) {
+  const key = s.k === "k" ? "c" : s.k;
+  try { speechSynthesis.cancel(); } catch (e) {}
+  if (playing) { const p = playing; playing = null; p.audio.pause(); p.end(false); }
+  const a = soundCache[key] || (soundCache[key] = new Audio("audio/sounds/" + key + ".mp3?v=4"));
+  if (a.error) return Promise.resolve(false);
+  a.currentTime = 0;
+  return new Promise(done => {
+    let over = false;
+    const me = { audio: a, end: ok => {
+      if (over) return;
+      over = true;
+      if (playing === me) { playing = null; a.onended = a.onerror = null; }
+      done(ok);
+    } };
+    playing = me;
+    a.onended = () => me.end(true);
+    a.onerror = () => me.end(false);
+    a.play().catch(() => me.end(false));
+  });
+}
+// Play letter sounds one after another; resolves false if a file can't play
+async function playSounds(list, gap) {
+  for (let i = 0; i < list.length; i++) {
+    if (!(await playSound(list[i]))) return false;
+    if (i < list.length - 1) await new Promise(r => setTimeout(r, gap));
+  }
+  return true;
 }
 function shuffled(list) {
   const a = list.slice();
@@ -403,7 +463,11 @@ function renderLearn() {
   const left = el("div", "letter-side");
   left.appendChild(el("div", "kind", kind === "v" ? "元音 VOWEL" : "辅音 CONSONANT"));
   left.appendChild(el("div", "letter", bigLetter(s)));
-  left.appendChild(el("div", "ipa", s.ipa));
+  const ipaRow = el("div", "ipa-row");
+  ipaRow.appendChild(el("div", "ipa", s.ipa));
+  const hear = btn("🔊 听这个音", "pill", () => playSound(s).then(ok => { if (!ok) hear.hidden = true; }));
+  ipaRow.appendChild(hear);
+  left.appendChild(ipaRow);
   left.appendChild(el("div", "tip", "<b>家长怎么教</b>" + s.tip + (s.note ? "<br>" + s.note : "")));
   box.appendChild(left);
 
@@ -578,7 +642,8 @@ function flipQuestion(s) {
   const flip = () => {
     if (card.classList.contains("flipped")) return;
     card.classList.add("flipped");
-    speak(s.words.map(([w]) => plain(w)).join(", "));
+    const words = () => { if (card.isConnected) speak(s.words.map(([w]) => plain(w)).join(", ")); };
+    playSound(s).then(ok => setTimeout(words, ok ? 400 : 0));
     actions.innerHTML = "";
     actions.append(
       btn("✓ 说对了", "big good", () => { finish(true); advance(); }),
@@ -682,7 +747,7 @@ const CVC = [
   ["ant","🐜"],["pin","📌"],["pan","🍳"],["nap","😴"],["sit","🪑"],["tap","🚰"],["sip","🥤"],["tin","🥫"],
   ["cat","🐱"],["hat","🎩"],["bat","🦇"],["rat","🐀"],["map","🗺️"],["cap","🧢"],["van","🚐"],["bag","👜"],["dad","👨"],["sad","😢"],
   ["bed","🛏️"],["red","🔴"],["hen","🐔"],["pen","🖊️"],["ten","🔟"],["net","🥅"],["jet","✈️"],["web","🕸️"],["leg","🦵"],["wet","💦"],
-  ["pig","🐷"],["lip","👄"],["zip","🤐"],["kid","🧒"],["dig","⛏️"],["six","6️⃣"],
+  ["pig","🐷"],["lip","👄"],["bin","🗑️"],["kid","🧒"],["dig","⛏️"],["six","6️⃣"],
   ["dog","🐶"],["log","🪵"],["hot","🥵"],["pot","🍲"],["box","📦"],["fox","🦊"],["mop","🧹"],
   ["sun","☀️"],["bus","🚌"],["cup","☕"],["bug","🐛"],["hug","🤗"],["nut","🥜"],["run","🏃"],["tub","🛁"],["cut","✂️"]
 ];
@@ -728,14 +793,17 @@ function blendWord() {
   const reveal = el("div", "reveal");
   const actions = el("div", "actions");
   let lit = 0;
+  const letters = [...w].map(ch => SOUNDS.find(x => x.k === ch));
   [...w].forEach((ch, i) => {
     const s = SOUNDS.find(x => x.k === ch);
     const t = el("button", "ltr " + kindOf(s), ch + '<span class="dot" aria-hidden="true"></span>');
     t.type = "button";
     t.setAttribute("aria-label", "字母 " + ch + "，" + s.ipa);
     t.addEventListener("click", () => {
-      if (t.classList.contains("lit") || i !== lit) return;
+      if (t.classList.contains("lit")) { playSound(s); return; }
+      if (i !== lit) return;
       t.classList.add("lit"); lit++;
+      playSound(s);
       const nextT = row.children[lit];
       if (nextT) nextT.focus({ preventScroll: true });
       if (lit === w.length) ready();
@@ -745,7 +813,11 @@ function blendWord() {
   function ready() {
     prompt.innerHTML = "把音连起来，快一点说：<b>" + [...w].join(" – ") + "</b>";
     actions.innerHTML = "";
-    actions.appendChild(btn("合起来！", "big good", () => {
+    actions.appendChild(btn("合起来！", "big good", async () => {
+      actions.innerHTML = "";
+      // Slow, then faster: s … a … t, s . a . t, then the letters merge
+      if (await playSounds(letters, 500) && row.isConnected) await playSounds(letters, 120);
+      if (!row.isConnected) return;
       row.classList.add("merged");
       prompt.textContent = "读出来了吗？点一下看看对不对";
       actions.innerHTML = "";
@@ -754,6 +826,7 @@ function blendWord() {
         speak(w);
         actions.innerHTML = "";
         actions.append(
+          btn("🔊 一个一个音", "pill", () => playSounds(letters, 300)),
           btn("🔊 再听一遍", "pill", () => speak(w)),
           btn("下一个词 →", "big", () => { B.i++; blendWord(); })
         );

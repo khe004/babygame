@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>认汉字</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@700&family=Baloo+2:wght@600;800&family=LXGW+WenKai+TC:wght@700&family=ZCOOL+KuaiLe&display=swap">
+<style>
+/* Layout: header with range (一～五 / 一～十) and mode tabs; "all cards" is an even grid of tap-to-flip character cards; the three tests show one question at a time with a progress bar */
+:root {
+  --bg: #eef3f6;
+  --fg: #1d2a33;
+  --muted: #5b6b76;
+  --card: #ffffff;
+  --card-back: #fff8e6;
+  --line: #d5dfe6;
+  --focus: #2b6cb0;
+  --good: #1f8a56;
+  --miss: #c2462a;
+  --ink: #c0392b;
+  --c1: #e4572e; --c2: #f3a712; --c3: #29a36a; --c4: #2e86de; --c5: #8e5bd8;
+  --font-en: "Baloo 2", "Trebuchet MS", system-ui, sans-serif;
+  --font-han: "LXGW WenKai TC", "Kaiti SC", "STKaiti", "KaiTi", serif;
+  --font-zh: "ZCOOL KuaiLe", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-ui: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141c22; --fg: #eef3f6; --muted: #9aabb6; --card: #1f2a32; --card-back: #2a2a22;
+    --line: #33424d; --focus: #7fb3ee; --good: #4cc98b; --miss: #ff8a66; --ink: #ff8a73;
+    --c1: #ff7a52; --c2: #ffc23d; --c3: #4cc98b; --c4: #5ba7f0; --c5: #ab83ec;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141c22; --fg: #eef3f6; --muted: #9aabb6; --card: #1f2a32; --card-back: #2a2a22;
+  --line: #33424d; --focus: #7fb3ee; --good: #4cc98b; --miss: #ff8a66; --ink: #ff8a73;
+  --c1: #ff7a52; --c2: #ffc23d; --c3: #4cc98b; --c4: #5ba7f0; --c5: #ab83ec;
+  color-scheme: dark;
+}
+html, body { background: var(--bg); color: var(--fg); }
+body { font-family: var(--font-ui); }
+.wrap {
+  max-width: 1040px; margin: 0 auto;
+  padding-block: 24px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 20px;
+}
+header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; }
+h1 { margin: 0; font-family: var(--font-zh); font-weight: 400; font-size: clamp(30px, 5vw, 42px); line-height: 1.1; }
+h1 span { font-family: var(--font-han); font-size: .7em; color: var(--muted); margin-left: .4em; }
+.hint { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+
+.switches { display: flex; flex-wrap: wrap; gap: 10px; }
+.tabs { display: inline-flex; flex-wrap: wrap; background: var(--card); border: 2px solid var(--line); border-radius: 22px; padding: 3px; gap: 2px; }
+.tabs button { all: unset; cursor: pointer; font: 700 15px var(--font-ui); padding: 7px 14px; border-radius: 999px; color: var(--muted); }
+.tabs button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+
+.tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill {
+  font: 600 15px var(--font-ui); color: var(--fg); background: var(--card);
+  border: 2px solid var(--line); border-radius: 999px; padding: 8px 16px; cursor: pointer;
+}
+.pill:hover { border-color: var(--muted); }
+button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+.grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 820px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }
+/* Groups of six: two rows of three on tablets, three rows of two on phones */
+.grid.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 820px) { .grid.six { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .grid.six { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.card {
+  all: unset; box-sizing: border-box; cursor: pointer; display: block;
+  aspect-ratio: 3 / 4; width: 100%; max-width: 100%; perspective: 900px; border-radius: 20px;
+}
+.inner {
+  position: relative; width: 100%; height: 100%;
+  transform-style: preserve-3d; transition: transform .5s cubic-bezier(.3,1.4,.5,1);
+}
+.card.flipped .inner { transform: rotateY(180deg); }
+.face {
+  position: absolute; inset: 0; border-radius: 20px; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  border: 2px solid var(--line); display: grid; place-items: center; padding: 8%;
+  box-shadow: 0 4px 0 var(--line); container-type: inline-size;
+}
+.front { background: var(--card); }
+/* 田字格: the grid children copy in school */
+.tian {
+  width: 86%; aspect-ratio: 1; position: relative; display: grid; place-items: center;
+  border: 2px solid var(--ink); border-radius: 4px;
+}
+.tian::before { content: ""; position: absolute; inset: 0; opacity: .5;
+  background: repeating-linear-gradient(90deg, var(--ink) 0 5px, transparent 5px 9px) center / 100% 1px no-repeat,
+              repeating-linear-gradient(0deg, var(--ink) 0 5px, transparent 5px 9px) center / 1px 100% no-repeat; }
+.han { position: relative; font-family: var(--font-han); font-weight: 700; font-size: 58cqi; line-height: 1; color: var(--fg); }
+.back {
+  background: var(--card-back); transform: rotateY(180deg);
+  align-content: center; gap: 6px; text-align: center;
+}
+.pinyin { font-family: "Andika", var(--font-en); font-weight: 700; font-size: 20cqi; line-height: 1; color: var(--tone); }
+.back .han { font-size: 28cqi; }
+.digit { font-family: var(--font-en); font-weight: 800; font-size: 13cqi; line-height: 1; color: var(--muted); }
+.dots { display: grid; grid-template-columns: repeat(5, 9cqi); gap: 2.5cqi; justify-content: center; }
+.dots i { width: 9cqi; height: 9cqi; border-radius: 50%; background: var(--tone); }
+.opp { font-family: var(--font-zh); font-size: 10cqi; line-height: 1; color: var(--muted); }
+/* Pictures for the opposites: a single emoji, or a pair with the meant one lit */
+.pic { display: flex; align-items: flex-end; justify-content: center; gap: 4cqi; font-size: 21cqi; line-height: 1; }
+.em { display: inline-block; }
+.em.big { font-size: 1.25em; }
+.em.small { font-size: .6em; }
+.em.flip { transform: rotate(180deg); }
+.pair > span { display: grid; place-items: end center; padding: .12em; border: 2px solid transparent; border-radius: 12px; }
+.pair .on { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 16%, transparent); }
+.pair .off { opacity: .45; }
+.scene { padding: 18px 26px; background: var(--card); border: 2px solid var(--line); border-radius: 20px; }
+.scene .pic { font-size: clamp(56px, 16vw, 80px); gap: 18px; }
+.blank { margin-top: 10px; font-family: var(--font-han); font-weight: 700; font-size: clamp(36px, 10vw, 52px); line-height: 1.2; text-align: center; }
+.blank b { display: inline-block; min-width: 1.1em; margin: 0 .08em; border-bottom: 4px solid var(--tone); color: var(--tone); }
+.em.heap { display: grid; grid-template-columns: repeat(3, auto); font-size: .5em; }
+.em.heap i { font-style: normal; }
+.card:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+
+/* Tests */
+.test { display: grid; justify-items: center; gap: 18px; }
+.progress { width: min(360px, 100%); display: grid; gap: 6px; }
+.progress-row { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar { height: 8px; background: var(--line); border-radius: 999px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--c3); border-radius: inherit; transition: width .3s; }
+.test .card { width: min(300px, 74vw); }
+.ask { margin: 0; font-family: var(--font-zh); font-size: clamp(24px, 6vw, 32px); text-align: center; }
+.things {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px 14px; justify-items: center;
+  padding: 18px 22px; background: var(--card); border: 2px solid var(--line); border-radius: 20px;
+  font-size: clamp(34px, 9vw, 48px); line-height: 1.1;
+}
+.choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; width: min(520px, 100%); }
+@media (max-width: 420px) { .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.choice {
+  all: unset; box-sizing: border-box; cursor: pointer; aspect-ratio: 1; display: grid; place-items: center;
+  background: var(--card); border: 3px solid var(--line); border-radius: 20px; box-shadow: 0 4px 0 var(--line);
+  font-family: var(--font-han); font-weight: 700; font-size: clamp(54px, 15vw, 80px); line-height: 1; color: var(--fg);
+}
+.choice:hover { border-color: var(--muted); }
+.choice:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.choice.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 14%, var(--card)); }
+.choice.wrong { border-color: var(--miss); opacity: .45; cursor: default; animation: shake .35s; }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; min-height: 56px; }
+.big {
+  font: 700 18px var(--font-ui); border-radius: 16px; padding: 14px 26px; cursor: pointer;
+  border: 2px solid var(--line); background: var(--card); color: var(--fg); box-shadow: 0 3px 0 var(--line);
+}
+.big.good { border-color: var(--good); color: var(--good); }
+.big.miss { border-color: var(--miss); color: var(--miss); }
+
+.result { display: grid; justify-items: center; gap: 14px; text-align: center; max-width: 560px; margin: 0 auto; }
+.score { font-family: var(--font-en); font-weight: 800; font-size: 64px; line-height: 1; font-variant-numeric: tabular-nums; }
+.score small { font-size: .45em; color: var(--muted); }
+.result p { margin: 0; font-size: 17px; }
+.missed { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.chip { display: grid; justify-items: center; gap: 2px; width: 76px; padding: 8px 6px; background: var(--card); border: 2px solid var(--line); border-radius: 14px; font-size: 14px; }
+.chip b { font-family: var(--font-han); font-size: 40px; line-height: 1.1; }
+
+@media (prefers-reduced-motion: reduce) { .inner, .bar i { transition: none; } .choice.wrong { animation: none; } }
+
+/* Page reset (this page is served without the artifact skeleton) */
+*, *::before, *::after { box-sizing: border-box; }
+:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { margin: 0; font-size: 14px; -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+.home { display: inline-block; margin-bottom: 8px; color: var(--muted); font-size: 15px; font-weight: 600; text-decoration: none; }
+.home:hover { color: var(--fg); }
+.home:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+</style>
+<script src="theme.js"></script>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div>
+      <a class="home" href="index.html">← 返回首页</a>
+      <h1>认汉字<span>一二三</span></h1>
+      <p class="hint" id="hint"></p>
+    </div>
+    <div class="switches">
+      <div class="tabs" role="group" aria-label="范围">
+        <button data-set="5" type="button" aria-pressed="false">一～五</button>
+        <button data-set="10" type="button" aria-pressed="true">一～十</button>
+        <button data-set="opp" type="button" aria-pressed="false">大小上下</button>
+        <button data-set="more" type="button" aria-pressed="false">多少水火</button>
+        <button data-set="g1" type="button" aria-pressed="false">田土天地云雨</button>
+        <button data-set="g2" type="button" aria-pressed="false">风花虫鸟子儿</button>
+        <button data-set="g3" type="button" aria-pressed="false">人口手足耳目</button>
+        <button data-set="g4" type="button" aria-pressed="false">飞会禾不文白</button>
+        <button data-set="g5" type="button" aria-pressed="false">皮台东南西北</button>
+        <button data-set="all" type="button" aria-pressed="false">全部</button>
+      </div>
+      <div class="tabs" role="group" aria-label="模式">
+        <button data-mode="all" type="button" aria-pressed="true">全部卡片</button>
+        <button data-mode="read" type="button" aria-pressed="false">读一读</button>
+        <button data-mode="listen" type="button" aria-pressed="false">听音找字</button>
+        <button data-mode="count" type="button" aria-pressed="false">看图找字</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="tools" id="tools">
+    <button class="pill" id="shuffle" type="button">打乱顺序</button>
+    <button class="pill" id="reset" type="button">全部翻回正面</button>
+  </div>
+
+  <main class="grid" id="grid" aria-label="汉字卡片"></main>
+
+  <section class="test" id="test" hidden aria-live="polite">
+    <div class="progress">
+      <div class="progress-row"><span id="count"></span><span id="right">认对 0</span></div>
+      <div class="bar"><i id="bar"></i></div>
+    </div>
+    <div id="slot" class="test"></div>
+    <div class="actions" id="actions"></div>
+  </section>
+
+  <section class="result" id="result" hidden aria-live="polite"></section>
+</div>
+
+<script>
+const NUMBERS = [
+  { h: "一", p: "yī",  n: 1,  c: 1 },
+  { h: "二", p: "èr",  n: 2,  c: 2 },
+  { h: "三", p: "sān", n: 3,  c: 3 },
+  { h: "四", p: "sì",  n: 4,  c: 4 },
+  { h: "五", p: "wǔ",  n: 5,  c: 5 },
+  { h: "六", p: "liù", n: 6,  c: 1 },
+  { h: "七", p: "qī",  n: 7,  c: 2 },
+  { h: "八", p: "bā",  n: 8,  c: 3 },
+  { h: "九", p: "jiǔ", n: 9,  c: 4 },
+  { h: "十", p: "shí", n: 10, c: 5 }
+];
+// Opposites come in pairs; a pair picture lights up the one the character means
+const em = (e, cls) => '<span class="em' + (cls ? " " + cls : "") + '">' + e + '</span>';
+const pair = (a, b, on) => '<span class="pic pair">' + [a, b].map((x, i) => '<span class="' + (i === on ? "on" : "off") + '">' + x + '</span>').join("") + '</span>';
+const one = e => '<span class="pic">' + em(e) + '</span>';
+const APPLES = [em("🍎", "big"), em("🍎", "small")];
+const CATS = [em("🐱"), em("🐱", "flip")];
+const OPPOSITES = [
+  { h: "大", p: "dà",    opp: "小", c: 1, pic: pair(...APPLES, 0) },
+  { h: "小", p: "xiǎo",  opp: "大", c: 1, pic: pair(...APPLES, 1) },
+  { h: "上", p: "shàng", opp: "下", c: 2, pic: one("⬆️") },
+  { h: "下", p: "xià",   opp: "上", c: 2, pic: one("⬇️") },
+  { h: "左", p: "zuǒ",   opp: "右", c: 3, pic: one("⬅️") },
+  { h: "右", p: "yòu",   opp: "左", c: 3, pic: one("➡️") },
+  { h: "开", p: "kāi",   opp: "关", c: 4, pic: one("🔓") },
+  { h: "关", p: "guān",  opp: "开", c: 4, pic: one("🔒") },
+  { h: "正", p: "zhèng", opp: "反", c: 5, pic: pair(...CATS, 0) },
+  { h: "反", p: "fǎn",   opp: "正", c: 5, pic: pair(...CATS, 1) }
+];
+// 了 and 个 can't be drawn, so they get a phrase with a blank instead of a picture to name.
+// say: what to speak for the character alone (了 on its own tends to come out as liǎo)
+const HEAPS = [em("<i>🍎</i>".repeat(6), "heap"), em("<i>🍎</i>", "heap")];
+const MORE = [
+  { h: "多", p: "duō",   opp: "少", c: 1, pic: pair(...HEAPS, 0) },
+  { h: "少", p: "shǎo",  opp: "多", c: 1, pic: pair(...HEAPS, 1) },
+  { h: "水", p: "shuǐ",  note: "喝水",   c: 4, pic: one("💧") },
+  { h: "火", p: "huǒ",   note: "大火",   c: 1, pic: one("🔥") },
+  { h: "山", p: "shān",  note: "大山",   c: 3, pic: one("⛰️") },
+  { h: "石", p: "shí",   note: "石头",   c: 5, pic: one("🪨") },
+  { h: "日", p: "rì",    note: "日＝太阳", c: 2, pic: one("☀️") },
+  { h: "月", p: "yuè",   note: "月亮",   c: 2, pic: one("🌙") },
+  { h: "了", p: "le",    note: "下雨了", c: 4, pic: one("🌧️"), blank: "下雨＿", say: "下雨了的了" },
+  { h: "个", p: "gè",    note: "一个苹果", c: 3, pic: one("🍎"), blank: "一＿苹果" }
+];
+// Characters whose picture alone is ambiguous (田 vs 禾, 南瓜 vs 西瓜, 会 and 不 can't be drawn) get a blank too
+const NATURE = [
+  { h: "田", p: "tián",  note: "种田",     c: 1, pic: one("🚜"), blank: "种＿" },
+  { h: "土", p: "tǔ",    note: "泥土",     c: 1, pic: one("🌱"), blank: "泥＿" },
+  { h: "天", p: "tiān",  note: "天空",     c: 2, pic: one("🌤️") },
+  { h: "地", p: "dì",    note: "大地",     c: 2, pic: one("🌍") },
+  { h: "云", p: "yún",   note: "白云",     c: 3, pic: one("☁️") },
+  { h: "雨", p: "yǔ",    note: "下雨",     c: 3, pic: one("🌧️") }
+];
+const LIVING = [
+  { h: "风", p: "fēng",  note: "刮风",     c: 4, pic: one("🌬️") },
+  { h: "花", p: "huā",   note: "花朵",     c: 4, pic: one("🌸") },
+  { h: "虫", p: "chóng", note: "虫子",     c: 5, pic: one("🐛") },
+  { h: "鸟", p: "niǎo",  note: "小鸟",     c: 5, pic: one("🐦") },
+  { h: "子", p: "zǐ",    note: "孩子",     c: 1, pic: one("👶"), blank: "孩＿", say: "孩子的子" },
+  { h: "儿", p: "ér",    note: "女儿",     c: 1, pic: one("👧"), blank: "女＿" }
+];
+const BODY = [
+  { h: "人", p: "rén",   note: "大人",     c: 2, pic: one("🧍") },
+  { h: "口", p: "kǒu",   note: "张口",     c: 2, pic: one("👄") },
+  { h: "手", p: "shǒu",  note: "小手",     c: 3, pic: one("✋") },
+  { h: "足", p: "zú",    note: "足＝脚",   c: 3, pic: one("🦶") },
+  { h: "耳", p: "ěr",    note: "耳朵",     c: 4, pic: one("👂") },
+  { h: "目", p: "mù",    note: "目＝眼睛", c: 4, pic: one("👁️") }
+];
+const ACTIONS = [
+  { h: "飞", p: "fēi",   note: "飞机",     c: 5, pic: one("✈️") },
+  { h: "会", p: "huì",   note: "我会画画", c: 5, pic: one("🎨"), blank: "我＿画画" },
+  { h: "禾", p: "hé",    note: "禾苗",     c: 1, pic: one("🌾") },
+  { h: "不", p: "bù",    note: "不要",     c: 1, pic: one("🙅"), blank: "＿要" },
+  { h: "文", p: "wén",   note: "语文",     c: 2, pic: one("📖"), blank: "语＿书" },
+  { h: "白", p: "bái",   note: "白色",     c: 2, pic: one("🥛"), blank: "牛奶是＿色的" }
+];
+const PLACES = [
+  { h: "皮", p: "pí",    note: "香蕉皮",   c: 3, pic: one("🍌"), blank: "香蕉＿" },
+  { h: "台", p: "tái",   note: "上台",     c: 3, pic: one("🎤"), blank: "上＿唱歌" },
+  { h: "东", p: "dōng",  note: "太阳从东边升起", c: 4, pic: one("🌅"), blank: "太阳从＿边升起" },
+  { h: "南", p: "nán",   note: "南瓜",     c: 4, pic: one("🎃"), blank: "＿瓜" },
+  { h: "西", p: "xī",    note: "西瓜",     c: 5, pic: one("🍉"), blank: "＿瓜" },
+  { h: "北", p: "běi",   note: "北极熊",   c: 5, pic: one("🐻‍❄️"), blank: "＿极熊" }
+];
+const SETS = {
+  5: NUMBERS.slice(0, 5), 10: NUMBERS, opp: OPPOSITES, more: MORE,
+  g1: NATURE, g2: LIVING, g3: BODY, g4: ACTIONS, g5: PLACES,
+  all: NUMBERS.concat(OPPOSITES, MORE, NATURE, LIVING, BODY, ACTIONS, PLACES)
+};
+const word = s => s.say || s.h;
+// Look-alikes and partners, so a wrong pick in a test says something (二/三, 七/十, 上/下 …)
+const LOOKALIKE = {
+  一: "二三", 二: "三一", 三: "二一", 四: "五六", 五: "四三", 六: "八九", 七: "十九", 八: "六九", 九: "七十", 十: "七一",
+  大: "小六", 小: "大六", 上: "下正", 下: "上十", 左: "右大", 右: "左大", 开: "关十", 关: "开大", 正: "反上", 反: "正左",
+  多: "少大", 少: "小多", 水: "火小", 火: "水大", 山: "石出", 石: "右山", 日: "月目", 月: "日开", 了: "个子", 个: "了十",
+  田: "日目", 土: "上十", 天: "大夫", 地: "也他", 云: "去二", 雨: "两而",
+  风: "几凤", 花: "化草", 虫: "中口", 鸟: "乌马", 子: "了字", 儿: "几八",
+  人: "入八", 口: "日田", 手: "毛半", 足: "走是", 耳: "目日", 目: "日耳",
+  飞: "七弋", 会: "云合", 禾: "木米", 不: "下木", 文: "又父", 白: "日百",
+  皮: "反波", 台: "白口", 东: "车乐", 南: "西内", 西: "南四", 北: "比此"
+};
+const THINGS = ["🍎", "⭐", "🐟", "🎈", "🌸", "🐥", "🍓", "🚗", "🦋", "🍌"];
+const HINTS = {
+  all: "点一下卡片翻面，看拼音和图，会读出来。再点一下翻回来。",
+  read: "一次看一个字：先让宝宝读出来，再翻开听答案，大人点认对了或没认出。",
+  listen: "听读音，点出对应的字。听不清可以点“再听一遍”。",
+  count: "看图（数字要数一数有几个；画不出来或容易认混的字是填空），点出对应的字。"
+};
+
+const $ = id => document.getElementById(id);
+const grid = $("grid");
+let setKey = "10";
+let mode = "all";
+const deckNow = () => SETS[setKey];
+
+function tianHtml(s) {
+  return '<div class="tian"><span class="han">' + s.h + '</span></div>';
+}
+// Under the character on the back: dots and the digit for a number, picture and partner for an opposite
+function backHtml(s) {
+  if (s.n) return '<div class="dots">' + '<i></i>'.repeat(s.n) + '</div><div class="digit">' + s.n + '</div>';
+  return s.pic + '<div class="opp">' + (s.opp ? "反义：" + s.opp : s.note) + '</div>';
+}
+
+function makeCard(s, onFlip) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "card";
+  b.style.setProperty("--tone", "var(--c" + s.c + ")");
+  b.setAttribute("aria-label", "汉字卡片，点一下翻面");
+  b.innerHTML =
+    '<div class="inner">' +
+      '<div class="face front">' + tianHtml(s) + '</div>' +
+      '<div class="face back"><div class="pinyin">' + s.p + '</div><span class="han">' + s.h + '</span>' +
+        backHtml(s) + '</div>' +
+    '</div>';
+  b.addEventListener("click", () => setFlipped(b, s, !b.classList.contains("flipped"), onFlip));
+  return b;
+}
+function setFlipped(b, s, flipped, onFlip) {
+  b.classList.toggle("flipped", flipped);
+  b.setAttribute("aria-label", flipped ? s.h + "，" + s.p : "汉字卡片，点一下翻面");
+  if (flipped) speak(word(s));
+  if (onFlip) onFlip(flipped);
+}
+
+function shuffled(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function renderGrid(list) {
+  grid.innerHTML = "";
+  grid.classList.toggle("six", list.length % 6 === 0 && list.length % 5 !== 0);
+  list.forEach(s => grid.appendChild(makeCard(s)));
+}
+
+// Pick a Mandarin (mainland) voice; macOS Chrome otherwise may pick whatever comes first.
+const PREFERRED = ["Google 普通话", "Tingting", "婷婷", "Lili", "莉莉", "Yu-shu", "语舒"];
+let zhVoice = null, localVoice = null;
+function pickVoice() {
+  try {
+    const all = speechSynthesis.getVoices();
+    const voices = all.filter(v => /^(zh[-_]CN|cmn)/i.test(v.lang));
+    const pool = voices.length ? voices : all.filter(v => /^zh/i.test(v.lang) && !/HK|yue/i.test(v.lang));
+    const best = list => PREFERRED.map(n => list.find(v => v.name.startsWith(n))).find(Boolean) || list[0] || null;
+    zhVoice = best(pool);
+    localVoice = best(pool.filter(v => v.localService)) || zhVoice;
+  } catch (e) {}
+}
+try { pickVoice(); speechSynthesis.addEventListener("voiceschanged", pickVoice); } catch (e) {}
+function speak(text) {
+  try {
+    speechSynthesis.cancel();
+    const say = voice => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "zh-CN"; u.rate = 0.8;
+      if (voice) u.voice = voice;
+      // An online voice fails when offline: say it again with a local one
+      if (voice && !voice.localService && localVoice !== voice)
+        u.onerror = e => { if (e.error !== "interrupted" && e.error !== "canceled") say(localVoice); };
+      speechSynthesis.speak(u);
+    };
+    say(zhVoice);
+  } catch (e) {}
+}
+
+/* ---------- Tests ---------- */
+const test = { deck: [], i: 0, right: 0, missed: [] };
+let timer = 0;
+
+function startTest(deck) {
+  clearTimeout(timer);
+  test.deck = shuffled(deck); test.i = 0; test.right = 0; test.missed = [];
+  $("result").hidden = true;
+  $("test").hidden = false;
+  showQuestion();
+}
+
+function showQuestion() {
+  const s = test.deck[test.i], n = test.deck.length;
+  $("count").textContent = "第 " + (test.i + 1) + " 题，共 " + n + " 题";
+  $("right").textContent = "认对 " + test.right;
+  $("bar").style.width = (test.i / n * 100) + "%";
+  $("slot").innerHTML = "";
+  $("actions").innerHTML = "";
+  if (mode === "read") showRead(s); else showPick(s);
+}
+
+// 读一读: the child reads the character aloud, the parent marks it
+function showRead(s) {
+  const card = makeCard(s, flipped => renderActions(flipped));
+  $("slot").appendChild(card);
+  renderActions(false);
+  card.focus({ preventScroll: true });
+
+  function renderActions(flipped) {
+    const box = $("actions");
+    box.innerHTML = "";
+    if (!flipped) {
+      box.appendChild(btn("翻开看答案", "big", () => setFlipped(card, s, true, renderActions)));
+    } else {
+      box.appendChild(btn("✓ 认对了", "big good", () => answer(true)));
+      box.appendChild(btn("✗ 没认出", "big miss", () => answer(false)));
+    }
+  }
+}
+
+// 听音找字 / 看图找字: four characters to choose from; only a first-try pick counts as right
+function showPick(s) {
+  const slot = $("slot");
+  const pool = deckNow();
+  const near = [...LOOKALIKE[s.h]].map(h => pool.find(x => x.h === h)).filter(Boolean);
+  const others = shuffled(pool.filter(x => x !== s && !near.includes(x)));
+  const options = shuffled([s, ...near.slice(0, 1), ...others].slice(0, 4));
+  let firstTry = true, done = false;
+
+  const ask = document.createElement("p");
+  ask.className = "ask";
+  let prompt;
+  if (mode === "listen") {
+    ask.textContent = "哪个是“" + s.p + "”？";
+    prompt = () => speak("哪个是" + word(s) + "？");
+    slot.appendChild(ask);
+    $("actions").appendChild(btn("🔊 再听一遍", "big", () => prompt()));
+  } else if (s.n) {
+    ask.textContent = "有几个？";
+    const icon = THINGS[(test.i + s.n) % THINGS.length];
+    const box = document.createElement("div");
+    box.className = "things";
+    box.setAttribute("aria-label", s.n + " 个");
+    box.innerHTML = ("<span>" + icon + "</span>").repeat(s.n);
+    if (s.n < 5) box.style.gridTemplateColumns = "repeat(" + s.n + ", 1fr)";
+    slot.appendChild(box);
+    slot.appendChild(ask);
+    prompt = () => speak("数一数，有几个？");
+  } else {
+    ask.textContent = s.blank ? "空格里填哪个字？" : s.pic.includes("pair") ? "亮起来的是哪个字？" : "这是哪个字？";
+    const box = document.createElement("div");
+    box.className = "scene";
+    box.style.setProperty("--tone", "var(--c" + s.c + ")");
+    box.innerHTML = s.pic + (s.blank ? '<div class="blank">' + s.blank.replace("＿", "<b>？</b>") + '</div>' : "");
+    slot.appendChild(box);
+    slot.appendChild(ask);
+    prompt = () => speak(ask.textContent);
+  }
+
+  const choices = document.createElement("div");
+  choices.className = "choices";
+  options.forEach(o => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "choice"; b.textContent = o.h;
+    b.setAttribute("aria-label", o.h);
+    b.addEventListener("click", () => {
+      if (done || b.classList.contains("wrong")) return;
+      if (o === s) {
+        done = true;
+        b.classList.add("right");
+        speak(mode === "count" && s.n ? "对了，" + s.h + "个" : s.blank ? "对了，" + s.note : "对了，" + word(s));
+        timer = setTimeout(() => answer(firstTry), 1300);
+      } else {
+        firstTry = false;
+        b.classList.add("wrong");
+        speak("这是" + word(o) + "。再找找");
+      }
+    });
+    choices.appendChild(b);
+  });
+  slot.appendChild(choices);
+  prompt();
+}
+
+function answer(ok) {
+  const s = test.deck[test.i];
+  if (ok) test.right++; else test.missed.push(s);
+  test.i++;
+  if (test.i < test.deck.length) showQuestion(); else showResult();
+}
+
+function showResult() {
+  $("bar").style.width = "100%";
+  $("test").hidden = true;
+  const n = test.deck.length, r = test.right;
+  const box = $("result");
+  box.hidden = false;
+  box.innerHTML =
+    '<div class="score">' + r + '<small> / ' + n + '</small></div>' +
+    '<p>' + (r === n ? "全部认对了，真棒！" : "认对了 " + r + " 个。下面这些再练练：") + '</p>';
+  if (test.missed.length) {
+    const wrap = document.createElement("div");
+    wrap.className = "missed";
+    test.missed.slice().sort((a, b) => a.n - b.n).forEach(s => {
+      const c = document.createElement("button");
+      c.type = "button"; c.className = "chip";
+      c.innerHTML = '<b>' + s.h + '</b><span>' + s.p + '</span>';
+      c.addEventListener("click", () => speak(word(s)));
+      wrap.appendChild(c);
+    });
+    box.appendChild(wrap);
+  }
+  const acts = document.createElement("div");
+  acts.className = "actions";
+  if (test.missed.length) {
+    const missed = test.missed.slice();
+    acts.appendChild(btn("只练没认出的", "big miss", () => startTest(missed)));
+  }
+  acts.appendChild(btn("全部重来", "big", () => startTest(deckNow())));
+  box.appendChild(acts);
+}
+
+function btn(label, cls, fn) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = cls; b.textContent = label;
+  b.addEventListener("click", fn);
+  return b;
+}
+
+/* ---------- Range and mode ---------- */
+function refresh() {
+  clearTimeout(timer);
+  try { speechSynthesis.cancel(); } catch (e) {}
+  const isTest = mode !== "all";
+  document.querySelectorAll("[data-set]").forEach(b => b.setAttribute("aria-pressed", b.dataset.set === setKey));
+  document.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === mode));
+  grid.hidden = isTest;
+  $("tools").hidden = isTest;
+  $("hint").textContent = HINTS[mode];
+  if (isTest) startTest(deckNow());
+  else { $("test").hidden = true; $("result").hidden = true; renderGrid(deckNow()); }
+}
+
+document.querySelectorAll("[data-set]").forEach(b => b.addEventListener("click", () => { setKey = b.dataset.set; refresh(); }));
+document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => { mode = b.dataset.mode; refresh(); }));
+$("shuffle").addEventListener("click", () => renderGrid(shuffled(deckNow())));
+$("reset").addEventListener("click", () => {
+  grid.querySelectorAll(".card.flipped").forEach(c => {
+    c.classList.remove("flipped");
+    c.setAttribute("aria-label", "汉字卡片，点一下翻面");
+  });
+});
+
+refresh();
+</script>
+
+</body>
+</html>
