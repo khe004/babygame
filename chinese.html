@@ -169,6 +169,33 @@ button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 
 @media (prefers-reduced-motion: reduce) { .inner, .bar i { transition: none; } .choice.wrong { animation: none; } }
 
+/* 写一写: character strip, then one big 田字格 the child can trace in */
+.write { display: grid; gap: 18px; justify-items: center; }
+.wstrip { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.wtile {
+  width: 48px; height: 48px; cursor: pointer; border-radius: 12px; border: 2px solid var(--line); background: var(--card);
+  font: 700 28px/1 var(--font-han); color: var(--fg);
+}
+.wtile[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.wcard {
+  width: min(420px, 100%); display: grid; justify-items: center; gap: 12px; padding: 20px 16px;
+  background: var(--card); border: 2px solid var(--line); border-radius: 24px;
+}
+.wpinyin { font: 700 30px/1 "Andika", var(--font-en); color: var(--tone, var(--fg)); min-height: 30px; }
+.wbox {
+  position: relative; width: min(300px, 76vw); aspect-ratio: 1; border: 2px solid var(--ink); border-radius: 4px;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.wbox::before { content: ""; position: absolute; inset: 0; opacity: .5; pointer-events: none;
+  background: repeating-linear-gradient(90deg, var(--ink) 0 5px, transparent 5px 9px) center / 100% 1px no-repeat,
+              repeating-linear-gradient(0deg, var(--ink) 0 5px, transparent 5px 9px) center / 1px 100% no-repeat; }
+.wtarget { position: absolute; inset: 0; }
+.wtarget svg { display: block; width: 100%; height: 100%; }
+.wfallback { position: absolute; inset: 0; display: grid; place-items: center; font: 700 calc(min(300px, 76vw) * .7)/1 var(--font-han); }
+.wstatus { min-height: 22px; font-size: 15px; color: var(--muted); text-align: center; }
+.wstatus.done { color: var(--good); font-weight: 700; }
+.wnav { display: flex; justify-content: space-between; width: 100%; }
+
 /* Page reset (this page is served without the artifact skeleton) */
 *, *::before, *::after { box-sizing: border-box; }
 :root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
@@ -207,6 +234,7 @@ body { margin: 0; font-size: 14px; -webkit-text-size-adjust: 100%; }
         <button data-mode="read" type="button" aria-pressed="false">读一读</button>
         <button data-mode="listen" type="button" aria-pressed="false">听音找字</button>
         <button data-mode="count" type="button" aria-pressed="false">看图找字</button>
+        <button data-mode="write" type="button" aria-pressed="false">写一写</button>
       </div>
     </div>
   </header>
@@ -217,6 +245,17 @@ body { margin: 0; font-size: 14px; -webkit-text-size-adjust: 100%; }
   </div>
 
   <main class="grid" id="grid" aria-label="汉字卡片"></main>
+
+  <section class="write" id="write" hidden aria-label="写一写">
+    <div class="wstrip" id="wstrip"></div>
+    <div class="wcard">
+      <div class="wpinyin" id="wpinyin"></div>
+      <div class="wbox" id="wbox"></div>
+      <div class="wstatus" id="wstatus"></div>
+      <div class="actions" id="wact"></div>
+      <div class="wnav"><button class="pill" id="wprev" type="button">← 上一个</button><button class="pill" id="wnext" type="button">下一个 →</button></div>
+    </div>
+  </section>
 
   <section class="test" id="test" hidden aria-live="polite">
     <div class="progress">
@@ -230,6 +269,8 @@ body { margin: 0; font-size: 14px; -webkit-text-size-adjust: 100%; }
   <section class="result" id="result" hidden aria-live="polite"></section>
 </div>
 
+<script src="vendor/hanzi-writer/hanzi-writer.min.js"></script>
+<script src="vendor/hanzi-writer/strokes.js"></script>
 <script>
 const NUMBERS = [
   { h: "一", p: "yī",  n: 1,  c: 1 },
@@ -339,7 +380,8 @@ const HINTS = {
   all: "点一下卡片翻面，看拼音和图，会读出来。再点一下翻回来。",
   read: "一次看一个字：先让宝宝读出来，再翻开听答案，大人点认对了或没认出。",
   listen: "听读音，点出对应的字。听不清可以点“再听一遍”。",
-  count: "看图（数字要数一数有几个；画不出来或容易认混的字是填空），点出对应的字。"
+  count: "看图（数字要数一数有几个；画不出来或容易认混的字是填空），点出对应的字。",
+  write: "一次一个字：点“看笔顺”看怎么写，再点“跟着写”，用手指按笔顺描一描。"
 };
 
 const $ = id => document.getElementById(id);
@@ -574,18 +616,98 @@ function btn(label, cls, fn) {
   return b;
 }
 
+/* ---------- 写一写: stroke order and tracing (Hanzi Writer) ---------- */
+let wi = 0;           // index of the character being written, within the current range
+let writer = null;
+const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+function renderWrite() {
+  const list = deckNow();
+  if (wi >= list.length) wi = 0;
+  const s = list[wi];
+
+  const strip = $("wstrip");
+  strip.innerHTML = "";
+  list.forEach((x, i) => {
+    const t = btn(x.h, "wtile", () => { wi = i; renderWrite(); });
+    t.setAttribute("aria-pressed", i === wi);
+    t.setAttribute("aria-label", "写 " + x.h);
+    strip.appendChild(t);
+  });
+
+  $("wpinyin").textContent = s.p;
+  $("wpinyin").style.setProperty("--tone", "var(--c" + s.c + ")");
+  const box = $("wbox");
+  box.innerHTML = "";
+  if (writer) { try { writer.cancelQuiz(); } catch (e) {} writer = null; }
+  const status = $("wstatus");
+  const data = window.HANZI_STROKES && HANZI_STROKES[s.h];
+  const acts = $("wact");
+  acts.innerHTML = "";
+  if (window.HanziWriter && data) {
+    const target = document.createElement("div");
+    target.className = "wtarget";
+    box.appendChild(target);
+    const size = Math.round(box.clientWidth || 280);
+    writer = HanziWriter.create(target, s.h, {
+      width: size, height: size, padding: Math.round(size * .06),
+      charDataLoader: () => data,
+      strokeColor: cssVar("--fg"), radicalColor: cssVar("--fg"), outlineColor: cssVar("--line"),
+      drawingColor: cssVar("--focus"), highlightColor: cssVar("--good"),
+      strokeAnimationSpeed: .8, delayBetweenStrokes: 350, showOutline: true
+    });
+    const n = data.strokes.length;
+    const reset = () => { status.className = "wstatus"; status.textContent = "一共 " + n + " 画"; };
+    reset();
+    const w = writer;
+    acts.append(
+      btn("▶ 看笔顺", "big", () => { w.cancelQuiz(); reset(); w.showOutline(); w.animateCharacter(); }),
+      btn("✍️ 跟着写", "big", () => {
+        reset();
+        status.textContent = "用手指按笔顺描一描（第 1 画，共 " + n + " 画）";
+        w.quiz({
+          leniency: 1.5, showHintAfterMisses: 2, highlightOnComplete: true,
+          onCorrectStroke: d => { if (d.strokesRemaining) status.textContent = "写对了！第 " + (d.strokeNum + 2) + " 画，共 " + n + " 画"; },
+          onComplete: d => {
+            status.className = "wstatus done";
+            status.textContent = d.totalMistakes ? "写完了！🎉" : "一笔都没错，真棒！🎉";
+            speak(word(s));
+          }
+        });
+      })
+    );
+  } else {
+    // Library or data missing: still show the character
+    const f = document.createElement("span");
+    f.className = "wfallback";
+    f.textContent = s.h;
+    box.appendChild(f);
+    status.className = "wstatus";
+    status.textContent = "";
+  }
+  acts.appendChild(btn("🔊 读一读", "big", () => speak(word(s))));
+  $("wprev").style.visibility = wi === 0 ? "hidden" : "";
+  $("wnext").style.visibility = wi === list.length - 1 ? "hidden" : "";
+}
+$("wprev").addEventListener("click", () => { if (wi > 0) { wi--; renderWrite(); } });
+$("wnext").addEventListener("click", () => { if (wi < deckNow().length - 1) { wi++; renderWrite(); } });
+
 /* ---------- Range and mode ---------- */
 function refresh() {
   clearTimeout(timer);
   try { speechSynthesis.cancel(); } catch (e) {}
-  const isTest = mode !== "all";
+  const isTest = mode !== "all" && mode !== "write";
   document.querySelectorAll("[data-set]").forEach(b => b.setAttribute("aria-pressed", b.dataset.set === setKey));
   document.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === mode));
-  grid.hidden = isTest;
-  $("tools").hidden = isTest;
+  grid.hidden = mode !== "all";
+  $("tools").hidden = mode !== "all";
+  $("write").hidden = mode !== "write";
   $("hint").textContent = HINTS[mode];
   if (isTest) startTest(deckNow());
-  else { $("test").hidden = true; $("result").hidden = true; renderGrid(deckNow()); }
+  else {
+    $("test").hidden = true; $("result").hidden = true;
+    if (mode === "write") renderWrite(); else renderGrid(deckNow());
+  }
 }
 
 document.querySelectorAll("[data-set]").forEach(b => b.addEventListener("click", () => { setKey = b.dataset.set; refresh(); }));
